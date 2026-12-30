@@ -1108,8 +1108,18 @@ function renderOsintDoc(d, targetEl, grid) {
   const ar = d.agent_report;
   if (ar && ar.type === 'report') {
     const confClass = ar.confidence === 'HIGH' ? 'conf-high' : ar.confidence === 'MEDIUM' ? 'conf-medium' : 'conf-low';
+    const dpClass = ar.digital_presence === 'HIGH' ? 'conf-high' : ar.digital_presence === 'MEDIUM' ? 'conf-medium' : 'conf-low';
     const kfHtml = (ar.key_findings || []).map(f => `<li class="agent-finding-item">${esc(f)}</li>`).join('');
     const methHtml = (ar.methodology || []).map(m => `<li>${esc(m)}</li>`).join('');
+    const riskItems = (ar.risk_indicators || []).filter(r => r && r !== 'None identified' && r !== 'No risk indicators identified' && r !== 'No risk indicators found');
+    const riskHtml = riskItems.map(r => `<li class="agent-finding-item" style="color:var(--red,#ef4444)"><i class="fa-solid fa-triangle-exclamation" style="margin-right:6px"></i>${esc(r)}</li>`).join('');
+    const leadsHtml = (ar.investigation_leads || []).map(l => `<li class="agent-finding-item" style="color:var(--green,#10b981)"><i class="fa-solid fa-arrow-right" style="margin-right:6px"></i>${esc(l)}</li>`).join('');
+    const inferencesHtml = [
+      ar.location_inference && ar.location_inference !== 'Insufficient data' && ar.location_inference !== 'Insufficient data to determine location'
+        ? `<div class="doc-kv-row"><span class="doc-kv-k"><i class="fa-solid fa-location-dot"></i> Location (inferred)</span><span class="doc-kv-v">${esc(ar.location_inference)}</span></div>` : '',
+      ar.occupation_inference && ar.occupation_inference !== 'Insufficient data'
+        ? `<div class="doc-kv-row"><span class="doc-kv-k"><i class="fa-solid fa-briefcase"></i> Occupation (inferred)</span><span class="doc-kv-v">${esc(ar.occupation_inference)}</span></div>` : '',
+    ].filter(Boolean).join('');
     const briefEl = document.createElement('div');
     briefEl.className = 'agent-brief-card';
     briefEl.innerHTML = `
@@ -1118,12 +1128,16 @@ function renderOsintDoc(d, targetEl, grid) {
           <i class="fa-solid fa-robot"></i>
           <span class="agent-brief-title">AI Intelligence Brief</span>
           <span class="confidence-badge ${confClass}">${esc(ar.confidence || 'UNKNOWN')} CONFIDENCE</span>
+          ${ar.digital_presence ? `<span class="confidence-badge ${dpClass}"><i class="fa-solid fa-signal"></i> ${esc(ar.digital_presence)} PRESENCE</span>` : ''}
         </div>
         ${ar.subject_summary ? `<p class="agent-subject-summary">${esc(ar.subject_summary)}</p>` : ''}
       </div>
       <div class="agent-brief-body">
+        ${inferencesHtml ? `<div class="doc-kv-table" style="margin-bottom:14px;border-radius:6px">${inferencesHtml}</div>` : ''}
         <div class="agent-narrative">${ar.narrative ? ar.narrative.split('\n\n').map(p => p.trim() ? `<p>${esc(p.trim())}</p>` : '').join('') : ''}</div>
         ${kfHtml ? `<div class="agent-key-findings"><div class="agent-section-label"><i class="fa-solid fa-star"></i> Key Findings</div><ul class="agent-findings-list">${kfHtml}</ul></div>` : ''}
+        ${riskHtml ? `<div class="agent-key-findings" style="border-left:3px solid var(--red,#ef4444);padding-left:12px;margin-top:12px"><div class="agent-section-label" style="color:var(--red,#ef4444)"><i class="fa-solid fa-shield-exclamation"></i> Risk Indicators</div><ul class="agent-findings-list">${riskHtml}</ul></div>` : ''}
+        ${leadsHtml ? `<div class="agent-key-findings" style="border-left:3px solid var(--green,#10b981);padding-left:12px;margin-top:12px"><div class="agent-section-label" style="color:var(--green,#10b981)"><i class="fa-solid fa-magnifying-glass-arrow-right"></i> Investigation Leads</div><ul class="agent-findings-list">${leadsHtml}</ul></div>` : ''}
         ${methHtml ? `<div class="agent-methodology"><div class="agent-section-label"><i class="fa-solid fa-flask"></i> Methodology</div><ul class="agent-method-list">${methHtml}</ul></div>` : ''}
       </div>`;
     grid.insertAdjacentElement('afterbegin', briefEl);

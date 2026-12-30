@@ -1754,7 +1754,7 @@ function redactForAgent(obj: unknown, depth = 0): unknown {
 }
 
 type AgentQuestions = { type: "questions"; questions: Array<{ id: string; text: string; options: string[] }> };
-type AgentReport    = { type: "report"; narrative: string; key_findings: string[]; confidence: string; methodology: string[]; subject_summary: string };
+type AgentReport    = { type: "report"; narrative: string; key_findings: string[]; confidence: string; methodology: string[]; subject_summary: string; digital_presence?: string; location_inference?: string; occupation_inference?: string; risk_indicators?: string[]; investigation_leads?: string[] };
 type AgentError     = { type: "error"; error: string };
 
 async function synthesizeWithAgent(
@@ -1771,22 +1771,39 @@ async function synthesizeWithAgent(
     ? `\n\nAnalyst clarifications:\n${answers.map(a => `Q: ${a.question}\nA: ${a.answer}`).join("\n")}`
     : "";
 
-  const prompt = `You are an OSINT intelligence analyst. Analyze the gathered open-source intelligence and produce a professional brief.
+  const prompt = `You are a senior OSINT intelligence analyst. Analyze the gathered open-source data and produce a professional intelligence brief.
 
 Return ONLY valid JSON in exactly one of these two formats:
 
-If critical clarification needed (only when ambiguity fundamentally changes the assessment):
+If critical clarification is needed (ONLY when two clearly distinct people share this exact name and knowing which fundamentally changes all conclusions):
 {"type":"questions","questions":[{"id":"q1","text":"...","options":["Option A","Option B","Unsure"]}]}
 
-If ready to report (the default — prefer this):
-{"type":"report","narrative":"2-4 paragraph intelligence brief","key_findings":["..."],"confidence":"high|medium|low","methodology":["..."],"subject_summary":"One-line summary of who this person appears to be"}
+Standard intelligence report (always default to this format — report immediately):
+{
+  "type": "report",
+  "subject_summary": "One-line professional description of who this person appears to be",
+  "narrative": "3-4 paragraph professional narrative. Para 1: identity and background based on data. Para 2: digital presence — which platforms found, usernames, profile activity. Para 3: Kenya/East Africa context if relevant (phone +254=Kenya, name origin, local mentions). Para 4: gaps, missing data, confidence limitations, and what could not be determined.",
+  "key_findings": ["Specific finding 1", "Specific finding 2", "Specific finding 3"],
+  "confidence": "HIGH|MEDIUM|LOW",
+  "digital_presence": "HIGH|MEDIUM|LOW|NONE",
+  "location_inference": "Best-guess location from data, or Insufficient data to determine location",
+  "occupation_inference": "Best-guess occupation from repos/bios/mentions, or Insufficient data",
+  "risk_indicators": ["Any breach/suspicious pattern found, or No risk indicators identified"],
+  "investigation_leads": ["Specific actionable next step 1", "Specific actionable next step 2"],
+  "methodology": ["Source or platform checked 1", "Source or platform checked 2"]
+}
 
-Rules:
-- Default to generating the report immediately — only ask questions for a truly ambiguous situation (e.g. two distinct people with this name in different cities)
-- Maximum 3 questions if asking; each must have 2-4 options
-- Narrative: factual, professional, note what is absent or uncertain; do not include raw URLs
-- If little data was found, say so clearly and list what was attempted
-- Kenya/East Africa context is relevant for location and demographic inference
+Analysis rules:
+- ALWAYS default to the report format; ask questions only for genuinely ambiguous identity (two very different people)
+- narrative: factual, analytical, professional tone; no raw URLs; note uncertainty and evidence quality explicitly
+- key_findings: 3-6 most significant concrete discoveries (not generic statements); if nothing found, state clearly why
+- digital_presence: HIGH=multiple active profiles/accounts found, MEDIUM=some presence, LOW=minimal traces, NONE=nothing found
+- location_inference: infer from phone country code (+254 = Kenya), GitHub location field, name origin statistics, Kenya Intel section
+- occupation_inference: infer from GitHub repos/bio, DEV.to summary, LinkedIn title mentions, name in context
+- risk_indicators: flag data breaches, exposed email in breach data, suspicious social patterns; list 'No risk indicators identified' if clean
+- investigation_leads: 2-4 specific actionable steps (e.g. "Search LinkedIn for [name] in Nairobi", "Check Facebook for profile matching @[username]")
+- Kenya/East Africa context is HIGHLY relevant — prioritize local sources, +254 numbers, Swahili name patterns
+- If data is sparse, explain the specific reason (common name with many matches, no API keys configured, person has very low digital footprint)
 
 Subject: name="${name}", email="${email}", phone="${phone}"${answersBlock}
 
@@ -1803,7 +1820,7 @@ ${JSON.stringify(redactForAgent(gathered), null, 2)}`;
       },
       body: JSON.stringify({
         model: "claude-haiku-4-5-20251001",
-        max_tokens: 1200,
+        max_tokens: 2000,
         messages: [{ role: "user", content: prompt }],
       }),
       signal: AbortSignal.timeout(18000),
